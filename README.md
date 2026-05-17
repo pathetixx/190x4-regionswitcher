@@ -6,7 +6,7 @@
 
 [![version](https://img.shields.io/badge/version-4.2.0-ff1a3a?style=flat-square)](#changelog)
 [![BetterDiscord](https://img.shields.io/badge/BetterDiscord-%E2%89%A5%201.10-ff1a3a?style=flat-square)](https://betterdiscord.app/)
-[![License](https://img.shields.io/badge/license-MIT-ff1a3a?style=flat-square)](../../LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-ff1a3a?style=flat-square)](LICENSE)
 
 ---
 
@@ -65,7 +65,7 @@ Update check is fire-and-forget — if you're offline or GitHub is unreachable, 
 
 ### License
 
-[MIT](../../LICENSE) © 2026 PathetiX
+[MIT](LICENSE) © 2026 PathetiX
 
 ---
 
@@ -124,4 +124,4 @@ Discord перезапускает выбор региона — если до �
 
 ### Лицензия
 
-[MIT](../../LICENSE) © 2026 PathetiX
+[MIT](LICENSE) © 2026 PathetiX
