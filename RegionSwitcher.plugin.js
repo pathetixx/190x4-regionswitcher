@@ -1,10 +1,10 @@
 /**
  * @name RegionSwitcher
  * @description Плашка переключения региона голосового канала прямо в нижней панели "Голосовая связь подключена". Клик по "Auto" повторно — заставляет Discord пересчитать оптимальный регион.
- * @version 4.2.0
+ * @version 4.2.1
  * @author 190x4
- * @source https://github.com/pathetixx/190x4/tree/main/betterdiscord/RegionSwitcher
- * @updateUrl https://raw.githubusercontent.com/pathetixx/190x4/main/betterdiscord/RegionSwitcher/RegionSwitcher.plugin.js
+ * @source https://github.com/pathetixx/190x4-regionswitcher
+ * @updateUrl https://raw.githubusercontent.com/pathetixx/190x4-regionswitcher/main/RegionSwitcher.plugin.js
  */
 
 const config = {
@@ -315,7 +315,7 @@ module.exports = class RegionSwitcher {
     // спрашивает юзера и перезаписывает файл плагина. BetterDiscord watcher
     // сам подхватит изменение и перезагрузит плагин.
     async checkForUpdates() {
-        const RAW_URL = "https://raw.githubusercontent.com/pathetixx/190x4/main/betterdiscord/RegionSwitcher/RegionSwitcher.plugin.js";
+        const RAW_URL = "https://raw.githubusercontent.com/pathetixx/190x4-regionswitcher/main/RegionSwitcher.plugin.js";
         try {
             const res = await fetch(RAW_URL, { cache: "no-cache" });
             if (!res.ok) return;
