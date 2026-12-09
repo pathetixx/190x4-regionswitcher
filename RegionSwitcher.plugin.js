@@ -1,7 +1,7 @@
 /**
  * @name RegionSwitcher
  * @description Плашка переключения региона голосового канала прямо в нижней панели "Голосовая связь подключена". Клик по "Auto" повторно — заставляет Discord пересчитать оптимальный регион.
- * @version 4.2.1
+ * @version 4.2.2
  * @author 190x4
  * @source https://github.com/pathetixx/190x4-regionswitcher
  * @updateUrl https://raw.githubusercontent.com/pathetixx/190x4-regionswitcher/main/RegionSwitcher.plugin.js
@@ -34,6 +34,8 @@ function getSetting(key) {
 
 const { Webpack, React, Data, DOM, Patcher, UI, Utils, ContextMenu } = BdApi;
 const { Filters } = Webpack;
+const VOICE_CONNECTION_SELECTOR = ':is([class^="connection_"], [class*=" connection_"])';
+const VOICE_ACTIONS_SELECTOR = ':is([class^="actionButtons_"], [class*=" actionButtons_"])';
 
 const REGION_FLAGS = {
     "rotterdam": "🇳🇱", "amsterdam": "🇳🇱",
@@ -391,51 +393,28 @@ module.exports = class RegionSwitcher {
             const node = document.querySelector("." + cls.split(" ")[0]);
             if (node) return node;
         }
-        // fallback: ищем по структуре — у Discord это section с aria-label "Голосовая связь"/"Voice"
-        return document.querySelector('section[aria-label*="oice"]')
-            ?? document.querySelector('[class*="rtcConnectionStatusConnected"]');
+        // The large-target layout can put the status inside the channel link.
+        return document.querySelector(`section[class*="panels_"] ${VOICE_CONNECTION_SELECTOR} [class*="rtcConnectionStatus_"]`)
+            ?? document.querySelector('[class*="rtcConnectionStatusConnected"]')
+            ?? document.querySelector('section[aria-label*="oice"]');
     }
 
-    // Поднимаемся вверх, пока не найдём предка с такими признаками:
-    // — содержит весь voice-info-блок (subtext + label «Голосовая связь подключена»);
-    // — у этого предка есть sibling с кнопками (камера/трансляция/...).
-    // Возвращаем { container, voiceBlock, buttonsBlock } — куда вставить и между чем.
     findInjectionPoint(panel) {
-        const found = this.findChannelSubtext(panel);
-        const subtext = found?.el;
-        if (!subtext) return null;
+        // Put the region below the whole connection row, including its in-row controls.
+        const connection = panel.closest(VOICE_CONNECTION_SELECTOR) ?? panel.querySelector(VOICE_CONNECTION_SELECTOR);
+        if (connection?.parentElement) return connection;
 
-        // Самый высокий узел, который содержит и panel, и subtext одновременно
-        const ancestorsOfPanel = new Set();
-        let a = panel;
-        while (a) { ancestorsOfPanel.add(a); a = a.parentElement; }
-        let common = subtext;
-        while (common && !ancestorsOfPanel.has(common)) common = common.parentElement;
-        if (!common) return null;
-
-        // voiceBlock — это child of common, который содержит и subtext, и panel
-        let voiceBlock = subtext;
-        while (voiceBlock.parentElement !== common) voiceBlock = voiceBlock.parentElement;
-        if (!voiceBlock || voiceBlock.parentElement !== common) return null;
-
-        // Поднимаемся ещё на уровень выше, если нужно: общий родитель voice-блока и
-        // ряда кнопок. Ищем sibling voiceBlock с >=2 кнопками — если нет, поднимаемся.
-        let container = common;
-        let block = voiceBlock;
-        for (let depth = 0; depth < 5; depth++) {
-            for (const sib of container.children) {
-                if (sib === block) continue;
-                const btns = sib.querySelectorAll('button, [role="button"]');
-                if (btns.length >= 2) {
-                    return { container, voiceBlock: block, buttonsBlock: sib };
-                }
+        // Older layouts can still identify the row by the adjacent action buttons.
+        let block = this.findChannelSubtext(panel)?.el;
+        for (let depth = 0; block?.parentElement && depth < 6; depth++) {
+            const next = block.nextElementSibling;
+            const actions = next?.id === "regionSwitcher-pill" ? next.nextElementSibling : next;
+            if (actions?.matches(VOICE_ACTIONS_SELECTOR) && block.parentElement.contains(panel)) {
+                return block;
             }
-            block = container;
-            container = container.parentElement;
-            if (!container) break;
+            block = block.parentElement;
         }
-        // Не нашли buttons row — возвращаем хотя бы воice-block для fallback (вставить под него)
-        return { container: common, voiceBlock, buttonsBlock: null };
+        return null;
     }
 
     tryInject() {
@@ -447,23 +426,18 @@ module.exports = class RegionSwitcher {
             return;
         }
 
-        const point = this.findInjectionPoint(panel);
+        const voiceBlock = this.findInjectionPoint(panel);
 
         if (pill) {
-            if (point?.container && pill.parentElement === point.container) {
-                const expectedNext = point.buttonsBlock || null;
-                if (pill.previousElementSibling === point.voiceBlock &&
-                    (!expectedNext || pill.nextElementSibling === expectedNext)) {
-                    pill.style.display = "";
-                    return;
-                }
+            if (voiceBlock && pill.previousElementSibling === voiceBlock) {
+                pill.style.display = "";
+                return;
             }
-            if (!point && pill.parentElement === document.body && pill.classList.contains("rs-floating")) {
+            if (!voiceBlock && pill.parentElement === document.body && pill.classList.contains("rs-floating")) {
                 this.positionPill(pill, panel);
                 return;
             }
             pill.remove();
-            pill = null;
         }
 
         pill = document.createElement("div");
@@ -471,16 +445,13 @@ module.exports = class RegionSwitcher {
         pill.className = "regionSwitcher-pill";
         pill.addEventListener("click", (ev) => this.onPillClick(ev));
 
-        if (point?.container) {
-            const beforeNode = point.buttonsBlock || point.voiceBlock.nextElementSibling;
-            point.container.insertBefore(pill, beforeNode);
+        if (voiceBlock) {
+            voiceBlock.after(pill);
             if (!this._loggedLayout) {
                 this._loggedLayout = true;
                 console.log(`[${this.meta.name}] inline injection:`, {
-                    containerTag: point.container.tagName,
-                    containerClass: typeof point.container.className === "string" ? point.container.className.slice(0, 60) : null,
-                    hasButtonsBlock: !!point.buttonsBlock,
-                    voiceBlockClass: typeof point.voiceBlock.className === "string" ? point.voiceBlock.className.slice(0, 60) : null
+                    container: voiceBlock.parentElement.className,
+                    voiceBlock: voiceBlock.className
                 });
             }
         } else {
